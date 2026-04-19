@@ -27,7 +27,8 @@ async def app_lifespan(server: FastMCP) -> AsyncIterator[AppContext]:
 			os.getenv("login"),
 			os.getenv("password"),
 			os.getenv("server"),
-			os.getenv("MT5_PATH")
+			os.getenv("MT5_PATH"),
+			portable=os.getenv("MT5_PORTABLE", "true").lower() == "true",
 		)
 		yield AppContext(client=client)
 	finally:
@@ -228,6 +229,62 @@ def cancel_pending_orders_by_symbol(ctx: Context, symbol: str) -> dict:
 	client = get_client(ctx)
 	return client.order.cancel_pending_orders_by_symbol(symbol=symbol)
 
+# ────────────────────────────────────────────────────────────────────────────────
+# Pre-trade check tools
+# ────────────────────────────────────────────────────────────────────────────────
+
+@mcp.tool()
+def order_check(ctx: Context, symbol: str, volume: float, type: str, price: float, stop_loss: Optional[float] = None, take_profit: Optional[float] = None) -> dict:
+	"""
+	Check funds sufficiency and validate an order before sending it.
+	Use this BEFORE place_market_order or place_pending_order to verify margin and parameters.
+	Parameters:
+	symbol: Symbol name (e.g., 'EURUSD')
+	volume: Lot size (e.g., 0.1)
+	type: Order type ('BUY', 'SELL', 'BUY_LIMIT', 'SELL_LIMIT', 'BUY_STOP', 'SELL_STOP')
+	price: Order price (use current ask for BUY, bid for SELL)
+	stop_loss (optional): Stop loss price
+	take_profit (optional): Take profit price
+	Returns retcode=0 on success with balance, equity, margin, margin_free details.
+	"""
+	client = get_client(ctx)
+	return client.order.order_check(symbol=symbol, volume=volume, order_type=type, price=price, stop_loss=stop_loss, take_profit=take_profit)
+
+@mcp.tool()
+def calculate_margin(ctx: Context, type: str, symbol: str, volume: float, price: float) -> dict:
+	"""
+	Calculate the margin required for a trading operation without placing an order.
+	Parameters:
+	type: Order type ('BUY', 'SELL', 'BUY_LIMIT', 'SELL_LIMIT', 'BUY_STOP', 'SELL_STOP')
+	symbol: Symbol name (e.g., 'EURUSD')
+	volume: Lot size (e.g., 0.1)
+	price: Order price
+	Returns the required margin in account currency.
+	"""
+	client = get_client(ctx)
+	result = client.order.calculate_margin(order_type=type, symbol=symbol, volume=volume, price=price)
+	if result is None:
+		return {"error": True, "message": "Failed to calculate margin", "data": None}
+	return {"error": False, "message": f"Required margin: {result}", "data": {"margin": result}}
+
+@mcp.tool()
+def calculate_profit(ctx: Context, type: str, symbol: str, volume: float, price_open: float, price_close: float) -> dict:
+	"""
+	Calculate the potential profit for a trading operation without placing an order.
+	Parameters:
+	type: Order type ('BUY' or 'SELL' only)
+	symbol: Symbol name (e.g., 'EURUSD')
+	volume: Lot size (e.g., 0.1)
+	price_open: Entry price
+	price_close: Exit price
+	Returns the estimated profit in account currency.
+	"""
+	client = get_client(ctx)
+	result = client.order.calculate_profit(order_type=type, symbol=symbol, volume=volume, price_open=price_open, price_close=price_close)
+	if result is None:
+		return {"error": True, "message": "Failed to calculate profit", "data": None}
+	return {"error": False, "message": f"Estimated profit: {result}", "data": {"profit": result}}
+
 if __name__ == "__main__":
 	load_dotenv()
 	from metatrader_mcp.utils import resolve_transport_config, run_mcp
@@ -237,6 +294,7 @@ if __name__ == "__main__":
 	parser.add_argument("--password", type=str, help="MT5 password")
 	parser.add_argument("--server",   type=str, help="MT5 server name")
 	parser.add_argument("--path",     type=str, help="Path to MT5 terminal executable (optional)")
+	parser.add_argument("--portable", action="store_true", default=False, help="Use portable mode for MT5 terminal")
 	parser.add_argument("--transport", type=str, choices=["sse", "stdio", "streamable-http"], default=None, help="MCP transport type (default: sse, env: MCP_TRANSPORT)")
 	parser.add_argument("--host",     type=str, default=None, help="Host to bind for SSE/HTTP transport (default: 0.0.0.0, env: MCP_HOST)")
 	parser.add_argument("--port",     type=int, default=None, help="Port to bind for SSE/HTTP transport (default: 8080, env: MCP_PORT)")
@@ -248,6 +306,7 @@ if __name__ == "__main__":
 	if args.password: os.environ["password"] = args.password
 	if args.server:   os.environ["server"]   = args.server
 	if args.path:     os.environ["MT5_PATH"] = args.path
+	if args.portable: os.environ["MT5_PORTABLE"] = "true"
 
 	transport, host, port = resolve_transport_config(args.transport, args.host, args.port)
 

@@ -3,12 +3,12 @@ requires = ["setuptools>=61.0"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "metatrader-mcp-server"
+name = "metatrader5-mcp-server"
 version = "0.5.1"
 authors = [
-  { name = "Aria Dhanang", email = "ariadng@gmail.com" },
+  { name = "wwplay1978", email = "wwplay@gmail.com" },
 ]
-description = "Model Context Protocol (MCP) server built with Python to enable AI LLMs to trade using MetaTrader platform."
+description = "Enhanced MetaTrader 5 MCP server with pre-trade validation, portable mode support, and real-time WebSocket quote streaming."
 readme = "README.md"
 requires-python = ">=3.10"
 license = { file="LICENSE" }
@@ -49,13 +49,13 @@ where = ["src"]
 include = ["metatrader_mcp*", "metatrader_client*", "metatrader_openapi*", "metatrader_quote*"]
 
 [project.urls]
-"Homepage" = "https://github.com/ariadng/metatrader-mcp-server"
-"Bug Tracker" = "https://github.com/ariadng/metatrader-mcp-server/issues"
+"Homepage" = "https://github.com/wwplay1978/metatrader5-mcp-server"
+"Bug Tracker" = "https://github.com/wwplay1978/metatrader5-mcp-server/issues"
 
 [project.optional-dependencies]
 client = []
 
 [project.scripts]
-"metatrader-mcp-server" = "metatrader_mcp.cli:main"
+"metatrader5-mcp-server" = "metatrader_mcp.cli:main"
 "metatrader-http-server" = "metatrader_openapi.main:main"
 "metatrader-quote-server" = "metatrader_quote.cli:main"
