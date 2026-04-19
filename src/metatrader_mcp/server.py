@@ -229,62 +229,6 @@ def cancel_pending_orders_by_symbol(ctx: Context, symbol: str) -> dict:
 	client = get_client(ctx)
 	return client.order.cancel_pending_orders_by_symbol(symbol=symbol)
 
-# ────────────────────────────────────────────────────────────────────────────────
-# Pre-trade check tools
-# ────────────────────────────────────────────────────────────────────────────────
-
-@mcp.tool()
-def order_check(ctx: Context, symbol: str, volume: float, type: str, price: float, stop_loss: Optional[float] = None, take_profit: Optional[float] = None) -> dict:
-	"""
-	Check funds sufficiency and validate an order before sending it.
-	Use this BEFORE place_market_order or place_pending_order to verify margin and parameters.
-	Parameters:
-	symbol: Symbol name (e.g., 'EURUSD')
-	volume: Lot size (e.g., 0.1)
-	type: Order type ('BUY', 'SELL', 'BUY_LIMIT', 'SELL_LIMIT', 'BUY_STOP', 'SELL_STOP')
-	price: Order price (use current ask for BUY, bid for SELL)
-	stop_loss (optional): Stop loss price
-	take_profit (optional): Take profit price
-	Returns retcode=0 on success with balance, equity, margin, margin_free details.
-	"""
-	client = get_client(ctx)
-	return client.order.order_check(symbol=symbol, volume=volume, order_type=type, price=price, stop_loss=stop_loss, take_profit=take_profit)
-
-@mcp.tool()
-def calculate_margin(ctx: Context, type: str, symbol: str, volume: float, price: float) -> dict:
-	"""
-	Calculate the margin required for a trading operation without placing an order.
-	Parameters:
-	type: Order type ('BUY', 'SELL', 'BUY_LIMIT', 'SELL_LIMIT', 'BUY_STOP', 'SELL_STOP')
-	symbol: Symbol name (e.g., 'EURUSD')
-	volume: Lot size (e.g., 0.1)
-	price: Order price
-	Returns the required margin in account currency.
-	"""
-	client = get_client(ctx)
-	result = client.order.calculate_margin(order_type=type, symbol=symbol, volume=volume, price=price)
-	if result is None:
-		return {"error": True, "message": "Failed to calculate margin", "data": None}
-	return {"error": False, "message": f"Required margin: {result}", "data": {"margin": result}}
-
-@mcp.tool()
-def calculate_profit(ctx: Context, type: str, symbol: str, volume: float, price_open: float, price_close: float) -> dict:
-	"""
-	Calculate the potential profit for a trading operation without placing an order.
-	Parameters:
-	type: Order type ('BUY' or 'SELL' only)
-	symbol: Symbol name (e.g., 'EURUSD')
-	volume: Lot size (e.g., 0.1)
-	price_open: Entry price
-	price_close: Exit price
-	Returns the estimated profit in account currency.
-	"""
-	client = get_client(ctx)
-	result = client.order.calculate_profit(order_type=type, symbol=symbol, volume=volume, price_open=price_open, price_close=price_close)
-	if result is None:
-		return {"error": True, "message": "Failed to calculate profit", "data": None}
-	return {"error": False, "message": f"Estimated profit: {result}", "data": {"profit": result}}
-
 if __name__ == "__main__":
 	load_dotenv()
 	from metatrader_mcp.utils import resolve_transport_config, run_mcp

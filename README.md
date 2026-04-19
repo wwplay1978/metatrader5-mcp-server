@@ -18,7 +18,7 @@
 
 > This project is based on [ariadng/metatrader-mcp-server](https://github.com/ariadng/metatrader-mcp-server) with the following enhancements:
 >
-> 1. **Pre-trade order validity checks** — validate orders, calculate margin and profit before submission
+> 1. **Automatic pre-trade validation** — all orders are validated internally before submission (margin check, order_check)
 > 2. **Portable mode support** — run MT5 terminal in portable mode via `--portable` flag or `MT5_PORTABLE` env var
 > 3. **Real-time WebSocket quote streaming** — stream live tick data to connected clients (inherited from base)
 
@@ -26,17 +26,23 @@
 
 ## What's New vs ariadng/metatrader-mcp-server
 
-### 1. Pre-Trade Validation Tools
+### 1. Automatic Pre-Trade Validation
 
-Three new MCP tools let AI assistants validate trades before placing them:
+**All order placement functions now perform automatic pre-trade checks internally:**
 
-| Tool | Description |
-|------|-------------|
-| `order_check` | Full pre-trade check: margin, free margin, profit, and broker validation |
-| `calculate_margin` | Calculate required margin for a given symbol, type, volume, and price |
-| `calculate_profit` | Estimate profit/loss between open and close prices |
+When you call `place_market_order` or `place_pending_order`, the system automatically:
 
-These wrap the native MT5 `order_check()`, `order_calc_margin()`, and `order_calc_profit()` APIs.
+1. **Validates symbol availability** — ensures the trading symbol exists and is accessible
+2. **Calculates required margin** — uses MT5's `order_calc_margin()` to determine margin requirements
+3. **Checks free margin sufficiency** — verifies your account has enough free margin
+4. **Validates order parameters** — calls MT5's `order_check()` to validate all order parameters
+
+**If any validation fails, the order is rejected before being sent to the broker.** This prevents:
+- Insufficient margin errors
+- Invalid order parameters
+- Broker rejections due to validation issues
+
+No additional MCP tool calls needed — validation happens automatically inside `place_market_order` and `place_pending_order`.
 
 ### 2. Portable Mode Support
 
@@ -133,19 +139,11 @@ metatrader-quote-server --login 12345 --password secret --server Broker-Demo
 
 | Tool | Description |
 |------|-------------|
-| `place_market_order` | Execute a market order |
-| `place_pending_order` | Place a limit/stop order |
+| `place_market_order` | Execute a market order (with automatic pre-trade validation) |
+| `place_pending_order` | Place a limit/stop order (with automatic pre-trade validation) |
 | `close_position` | Close an open position |
 | `get_open_positions` | List open positions |
 | `get_pending_orders` | List pending orders |
-
-### Pre-Trade Validation (New)
-
-| Tool | Description |
-|------|-------------|
-| `order_check` | Validate order before placing — checks margin, free margin, profit |
-| `calculate_margin` | Calculate required margin for a trade |
-| `calculate_profit` | Estimate profit between two price levels |
 
 ### History
 
